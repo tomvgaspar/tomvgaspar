@@ -2,7 +2,7 @@
 import base64, math, subprocess, sys, pathlib
 
 OUT = pathlib.Path(sys.argv[1])
-AVATAR = pathlib.Path(sys.argv[2])
+SHOTS = pathlib.Path(sys.argv[2])  # pasta com home.jpg (print do imporluxus.com)
 OUT.mkdir(parents=True, exist_ok=True)
 
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
@@ -54,13 +54,34 @@ def chips(x, y, labels, maxw, **kw):
     return "".join(out)
 
 
-# 1) Hero: avatar + sobre mim -------------------------------------------------
+# Mockup de portátil com o imporluxus.com (no lugar da foto) -------------------
+# home.jpg é 960x600 (de 1440x900); a barra de aviso do topo (64px no original)
+# fica escondida deslocando a imagem para cima.
+def laptop_card():
+    b64 = base64.b64encode((SHOTS / "home.jpg").read_bytes()).decode()
+    out = ('<defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1">'
+           '<stop offset="0" stop-color="#1d1d22"/><stop offset="1" stop-color="#121214"/>'
+           '</linearGradient></defs>')
+    out += f'<rect x="20" y="20" width="280" height="280" rx="20" fill="url(#lg)" stroke="{LINE}"/>'
+    sx, sy, sw, sh = 41, 74, 238, 133
+    img_h = sw * 600 / 960
+    hide = img_h * 64 / 900
+    out += f'<rect x="34" y="66" width="252" height="148" rx="10" fill="#2c2c31" stroke="#3d3d44"/>'
+    out += f'<circle cx="160" cy="70.5" r="1.6" fill="#4a4a52"/>'
+    out += (f'<clipPath id="scr"><rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="3"/></clipPath>'
+            f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="3" fill="#fff"/>'
+            f'<image x="{sx}" y="{sy - hide:.1f}" width="{sw}" height="{img_h:.1f}" '
+            f'clip-path="url(#scr)" href="data:image/jpeg;base64,{b64}"/>')
+    out += ('<path d="M24 214 H296 V219 Q296 226 288 226 H32 Q24 226 24 219 Z" fill="#3d3d44"/>'
+            '<rect x="134" y="214" width="52" height="4" rx="2" fill="#26262a"/>')
+    out += text(160, 262, "imporluxus.com", "t", 15, 600, 'text-anchor="middle"')
+    out += text(160, 282, "built from scratch", "d", 12, 400, 'text-anchor="middle"')
+    return out
+
+
+# 1) Hero: mockup do imporluxus.com + sobre mim --------------------------------
 def hero():
-    b64 = base64.b64encode(AVATAR.read_bytes()).decode()
-    body = card(20, 20, 280, 280)
-    body += ('<clipPath id="av"><rect x="21" y="21" width="278" height="278" rx="19"/></clipPath>'
-             f'<image x="21" y="21" width="278" height="278" clip-path="url(#av)" '
-             f'href="data:image/jpeg;base64,{b64}" preserveAspectRatio="xMidYMid slice"/>')
+    body = laptop_card()
     body += card(320, 20, 660, 280)
     x = 352
     body += text(x, 58, "tomvgaspar / README.md", "mono", 13)

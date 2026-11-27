@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://tomasvg.com/"><img src="assets/hero.svg" width="100%" alt="Olá! I'm Tomás, WordPress & WooCommerce developer from Portugal"></a>
+  <a href="https://imporluxus.com/"><img src="assets/hero.svg" width="100%" alt="Laptop mockup of imporluxus.com next to: Olá! I'm Tomás, WordPress & WooCommerce developer from Portugal"></a>
 </p>
 
 <p align="center">
