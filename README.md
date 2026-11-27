@@ -8,10 +8,51 @@ I don't do demo sites. Everything I build runs a real business every day, so I c
 
 ---
 
-### 🧩 What I'm building
+### 🏪 Featured project: [imporluxus.com](https://imporluxus.com/)
 
-- **A custom WooCommerce theme** for a B2B + B2C store, built from scratch. Tiered pricing for business customers, a custom catalog, checkout and account area, and performance tuning.
-- **An internal operations panel**, a WordPress plugin with its own login and roles. Orders, customers, warehouse (WMS), stock alerts, price tables and reports for the staff.
+A full B2B + B2C online store running on a **WordPress theme I built from scratch**: no page builders, no off-the-shelf theme.
+
+**PageSpeed Insights (desktop):**
+
+[![Performance 97](https://img.shields.io/badge/Performance-97-0cce6b?style=for-the-badge&logo=googlechrome&logoColor=white)](https://pagespeed.web.dev/analysis/https-imporluxus-com/dg06esxc5gwv0tjo8t9nyh?form_factor=desktop)
+[![Accessibility 94](https://img.shields.io/badge/Accessibility-94-0cce6b?style=for-the-badge)](https://pagespeed.web.dev/analysis/https-imporluxus-com/dg06esxc5gwv0tjo8t9nyh?form_factor=desktop)
+[![Best Practices 96](https://img.shields.io/badge/Best_Practices-96-0cce6b?style=for-the-badge)](https://pagespeed.web.dev/analysis/https-imporluxus-com/dg06esxc5gwv0tjo8t9nyh?form_factor=desktop)
+[![SEO 100](https://img.shields.io/badge/SEO-100-0cce6b?style=for-the-badge)](https://pagespeed.web.dev/analysis/https-imporluxus-com/dg06esxc5gwv0tjo8t9nyh?form_factor=desktop)
+
+`LCP 0.8 s` · `FCP 0.5 s` · `Speed Index 0.8 s` · `CLS 0.07`
+
+<details>
+<summary><b>✨ Features built into the theme</b> (click to expand)</summary>
+
+**B2B pricing & catalog**
+- Price lines: tiered prices per customer group, calculated automatically, with VAT toggle and price guards
+- B2B account requests, customer price tables and quick order
+- Live search with fuzzy matching, collections, product kits and pairs, unit prices
+- Stock status, back-in-stock alerts and new releases
+- External product images with CSV import
+
+**Checkout & shipping**
+- Multi-step checkout, with orders split automatically by rules
+- Portuguese postcode autofill and address picker
+- MB WAY payment with countdown, custom payment pages
+- Delivery zones, table rates, delivery estimates and carrier pickup
+
+**After the sale**
+- Order tracking with timeline and 17TRACK integration, plus a public tracking page
+- Custom email center: status milestones, payment and pickup reminders, resend tools
+- Invoices, incident and returns flow, one-click reorder
+- Customer account: addresses, purchased products, coupons, lists, reminders, email code login
+
+**Performance**
+- Single minified CSS bundle, self-hosted fonts with preload and metric-matched fallbacks
+- Self-hosted vendor scripts, no jQuery Migrate, responsive images with srcset
+- Layout reserved before JS (near-zero CLS)
+
+</details>
+
+### 🧩 Also building
+
+- **An internal operations panel** for the same store, a WordPress plugin with its own login and roles. Orders, customers, warehouse (WMS), stock alerts, price tables and reports for the staff.
 - **A companion mobile app** built with Ionic + Capacitor.
 - **Automated deploys**: every push to `main` goes live through GitHub Actions.
 
