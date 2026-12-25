@@ -1,13 +1,10 @@
-"""Gera os cartões SVG do perfil (estilo terminal + grafo de contribuições).
+"""Gera os cartões SVG do perfil (estilo terminal).
 
-No GitHub Actions usa os dados reais (GITHUB_TOKEN). Sem token, a atividade
-fica a aguardar a primeira atualização.
 Uso: python3 scripts/gen_cards.py
 """
-import hashlib, json, os, pathlib, urllib.request
+import hashlib, pathlib
 from html import escape
 
-USER = "tomvgaspar"
 OUT = pathlib.Path(__file__).resolve().parent.parent / "assets"
 MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
 CARD, LINE, TXT, MUTED = "#0b150e", "#1b2b1f", "#eef7f0", "#8fae98"
@@ -76,14 +73,12 @@ def hero():
     save("hero", 390, b, "Tomás Gaspar, programador WordPress e WooCommerce, Portugal")
 
 
-def about(total):
+def about():
     log = [("Construo e-commerce à medida, B2B e B2C", "agora"),
            ("Tema WordPress feito de raiz para imporluxus.com", "loja"),
            ("Painel interno: encomendas, armazém, relatórios", "operações"),
            ("App móvel com Ionic + Capacitor", "mobile"),
            ("Deploy automático: push para main e fica online", "infra")]
-    if total:
-        log.append((f"{total} contribuições no último ano", "12 meses"))
     b = head("Sobre", "git log --graph")
     b += f'<path d="M45 90V{90 + (len(log) - 1) * 40}" stroke="{LV[3]}" stroke-width="3"/>'
     for i, (msg, tag) in enumerate(log):
@@ -135,18 +130,6 @@ def projects():
     save("projects", 598, b, "Projetos: imporluxus.com, uma app de trabalho no terreno e outra de material partilhado")
 
 
-def activity(weeks, total):
-    sample = weeks is None
-    if sample:
-        weeks = [[0] * 7 for _ in range(53)]
-    b = head("Atividade", "a aguardar a primeira atualização" if sample else f"{total} contribuições em 12 meses")
-    for c, week in enumerate(weeks[-53:]):
-        b += "".join(sq(32 + c * 17.7, 68 + r * 17.7, 14, l) for r, l in enumerate(week))
-    b += t(836, 217, "Menos", 13, MUTED, anchor="end") + "".join(sq(844 + i * 17, 206, 13, i) for i in range(5))
-    b += t(934, 217, "Mais", 13, MUTED)
-    save("activity", 236, b, "Grafo de contribuições")
-
-
 def stack():
     cols = [("Web", ["PHP", "JavaScript", "Node.js", "React", "HTML & CSS"]),
             ("E-commerce", ["WordPress", "WooCommerce", "REST APIs", "MySQL & Firebase"]),
@@ -160,25 +143,8 @@ def stack():
     save("stack", 284, b, "Tecnologias: " + ", ".join(x for _, l in cols for x in l))
 
 
-def fetch():
-    token = os.environ.get("GITHUB_TOKEN")
-    if not token:
-        return None, None
-    q = ('{user(login:"%s"){contributionsCollection{contributionCalendar{'
-         'totalContributions weeks{contributionDays{contributionLevel weekday}}}}}}' % USER)
-    req = urllib.request.Request("https://api.github.com/graphql", json.dumps({"query": q}).encode(),
-                                 {"Authorization": f"bearer {token}"})
-    user = json.load(urllib.request.urlopen(req, timeout=30))["data"]["user"]
-    cal = user["contributionsCollection"]["contributionCalendar"]
-    names = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
-    weeks = [[names.index(d["contributionLevel"]) for d in w["contributionDays"]] for w in cal["weeks"]]
-    return weeks, cal["totalContributions"]
-
-
 if __name__ == "__main__":
-    weeks, total = fetch()
     hero()
-    about(total)
+    about()
     projects()
-    activity(weeks, total)
     stack()
