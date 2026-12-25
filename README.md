@@ -2,7 +2,7 @@
 
 <img src="assets/about.svg" alt="Sobre: e-commerce à medida B2B e B2C, tema WordPress para imporluxus.com, painel interno, app móvel e deploy automático" width="100%" />
 
-<img src="assets/projects.svg" alt="Projetos: imporluxus.com, uma app de trabalho no terreno e outra de material partilhado" width="100%" />
+<img src="assets/projects.svg" alt="Projetos: imporluxus.com, uma app de trabalho no terreno e outra de gestão de material e pessoal" width="100%" />
 
 <img src="assets/stack.svg" alt="PHP, JavaScript, Node.js, React, HTML, CSS, WordPress, WooCommerce, REST APIs, MySQL, Firebase, Ionic, Angular, SwiftUI e GitHub Actions" width="100%" />
 

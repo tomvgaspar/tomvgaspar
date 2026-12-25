@@ -2,7 +2,7 @@
 
 Uso: python3 scripts/gen_cards.py
 """
-import hashlib, pathlib
+import hashlib, pathlib, textwrap
 from html import escape
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "assets"
@@ -106,8 +106,41 @@ def bullets(x, y, items, size=15, gap=25):
                    for i, item in enumerate(items))
 
 
+def wrapped(x, y, items):
+    """Lista com quebra de linha; devolve o SVG e o y a seguir à última linha."""
+    out = ""
+    for item in items:
+        out += sq(x, y - 9, 9, 4)
+        for row in textwrap.wrap(item, 50):
+            out += t(x + 20, y, row, 14)
+            y += 19
+        y += 7
+    return out, y
+
+
 def projects():
-    b = head("Projetos", "ls ~/projetos") + box(30, 66, 440, 510)
+    cards, y = "", 66
+    for title, items, tech in [
+            ("Trabalho no terreno", [
+                "Gestão territorial, dividida por zonas e locais menores",
+                "Contagem de moradas, categorias, zonas e territórios",
+                "Lembretes de datas a cumprir: fora do prazo e a expirar",
+                "Gestão de procura, com tracking de localização e desenho ao vivo no mapa"],
+             "React · Firebase · Leaflet · PWA"),
+            ("Gestão de Material e Pessoal", [
+                "Criação de itens, com dados técnicos, fichas de segurança e controlo de "
+                "levantamento com picagem de cartão ou QR Code",
+                "Entrega e devolução com código QR",
+                "Entrega recusada a membros não aprovados",
+                "Escala de partes por pessoa",
+                "Gestão de pessoas e equipas"], "Node.js · Express · MySQL")]:
+        body, end = wrapped(508, y + 76, items)
+        h = end - y + 30
+        cards += box(486, y, 484, h) + t(508, y + 38, title, 21, LV[4], 700) + body
+        cards += t(508, y + h - 16, tech, 13, MUTED)
+        y += h + 10
+    left = y - 76
+    b = head("Projetos", "ls ~/projetos") + box(30, 66, 440, left)
     b += t(52, 112, "imporluxus.com", 30, LV[4], 700)
     b += lines(52, 150, ["Loja online B2B e B2C, com tema feito", "de raiz e as ferramentas que a fazem",
                          "funcionar todos os dias."], 16)
@@ -115,19 +148,9 @@ def projects():
                            "Pesquisa tolerante a erros", "Checkout por passos", "Zonas, portes e prazos",
                            "Seguimento de envios", "Painel de encomendas e armazém", "Emails automáticos",
                            "App móvel"], 15, 29)
-    b += t(52, 554, "WordPress · WooCommerce · PHP · Ionic", 13, MUTED)
-    for y, title, intro, items, tech in [
-            (66, "Trabalho no terreno", "Organiza zonas num mapa e quem as trata.",
-             ["Estados: livre, atribuída, a expirar, atrasada", "Moradas com notas e histórico",
-              "Atribuições a pessoas ou grupos, com datas", "Alertas de prazo e filtros",
-              "Relatórios por período, com exportação em PDF"], "React · Firebase · Leaflet · PWA"),
-            (326, "Material partilhado", "Controla equipamento e quem o tem.",
-             ["Ficha por item, com foto e documentos", "Entrega e devolução por código QR",
-              "Avarias bloqueiam o item até ser arranjado", "Convites e permissões por membro",
-              "Calendário de designações"], "Node.js · Express · MySQL")]:
-        b += box(486, y, 484, 250) + t(508, y + 38, title, 21, LV[4], 700) + t(508, y + 68, intro, 15)
-        b += bullets(508, y + 102, items, 14, 25) + t(508, y + 232, tech, 13, MUTED)
-    save("projects", 598, b, "Projetos: imporluxus.com, uma app de trabalho no terreno e outra de material partilhado")
+    b += t(52, 66 + left - 22, "WordPress · WooCommerce · PHP · Ionic", 13, MUTED)
+    save("projects", y + 12, b + cards,
+         "Projetos: imporluxus.com, uma app de trabalho no terreno e outra de gestão de material e pessoal")
 
 
 def stack():
