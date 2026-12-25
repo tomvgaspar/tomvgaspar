@@ -1,201 +1,184 @@
-"""Gera os cartões SVG (estilo bento, tema escuro) para o README do perfil."""
-import base64, math, subprocess, sys, pathlib
+"""Gera os cartões SVG do perfil (estilo terminal + grafo de contribuições).
 
-OUT = pathlib.Path(sys.argv[1])
-SHOTS = pathlib.Path(sys.argv[2])  # pasta com home.jpg (print do imporluxus.com)
-OUT.mkdir(parents=True, exist_ok=True)
+No GitHub Actions usa os dados reais (GITHUB_TOKEN). Sem token, a atividade
+fica a aguardar a primeira atualização.
+Uso: python3 scripts/gen_cards.py
+"""
+import hashlib, json, os, pathlib, urllib.request
+from html import escape
 
-FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+USER = "tomvgaspar"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "assets"
 MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-BG, CARD, LINE = "#0b0b0c", "#161618", "#26262a"
-TXT, MUTED, DIM = "#f2f2f3", "#9a9aa2", "#6b6b73"
-GREEN, GREEN_BG = "#3ddc84", "#13301f"
-ACCENT = "#7aa2ff"
+CARD, LINE, TXT, MUTED = "#0b150e", "#1b2b1f", "#eef7f0", "#8fae98"
+LV = ["#122117", "#0e4429", "#006d32", "#26a641", "#39d353"]
 
-STYLE = f"""<style>
-  .t {{ font-family: {FONT}; fill: {TXT}; }}
-  .m {{ font-family: {FONT}; fill: {MUTED}; }}
-  .d {{ font-family: {FONT}; fill: {DIM}; }}
-  .mono {{ font-family: {MONO}; fill: {DIM}; }}
-</style>"""
-
-
-def svg(w, h, body):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            f'width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img">{STYLE}'
-            f'{body}</svg>')
+FONT = {
+    "T": "11111 00100 00100 00100 00100 00100 00100",
+    "O": "01110 10001 10001 10001 10001 10001 01110",
+    "M": "10001 11011 10101 10101 10001 10001 10001",
+    "A": "01110 10001 10001 11111 10001 10001 10001",
+    "S": "01111 10000 10000 01110 00001 00001 11110",
+    "G": "01110 10001 10000 10111 10001 10001 01110",
+    "P": "11110 10001 10001 11110 10000 10000 10000",
+    "R": "11110 10001 10001 11110 10100 10010 10001",
+}
 
 
-def card(x, y, w, h):
-    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="20" fill="{CARD}" stroke="{LINE}"/>'
+def sq(x, y, s, level):
+    return f'<rect x="{x:.1f}" y="{y:.1f}" width="{s}" height="{s}" rx="2" fill="{LV[level]}"/>'
 
 
-def text(x, y, s, cls="t", size=16, weight=400, extra=""):
-    s = s.replace("&", "&amp;").replace("<", "&lt;")
-    return f'<text x="{x}" y="{y}" class="{cls}" font-size="{size}" font-weight="{weight}" {extra}>{s}</text>'
+def t(x, y, s, size=16, fill=TXT, weight=400, anchor="start"):
+    return (f'<text x="{x}" y="{y}" font-family="{MONO}" font-size="{size}" fill="{fill}" '
+            f'font-weight="{weight}" text-anchor="{anchor}">{escape(s)}</text>')
 
 
-def chip(x, y, label, fill="#202024", color=TXT, size=13):
-    w = int(len(label) * size * 0.58) + 26
-    return (f'<rect x="{x}" y="{y}" width="{w}" height="30" rx="15" fill="{fill}" stroke="{LINE}"/>'
-            f'<text x="{x + w / 2}" y="{y + 20}" text-anchor="middle" font-family="{FONT}" '
-            f'font-size="{size}" font-weight="500" fill="{color}">{label}</text>'), w
+def save(name, h, body, label):
+    (OUT / f"{name}.svg").write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="{h}" viewBox="0 0 1000 {h}" '
+        f'role="img" aria-label="{escape(label)}"><rect x="1" y="1" width="998" height="{h - 2}" rx="16" '
+        f'fill="{CARD}" stroke="{LINE}"/>{body}</svg>', encoding="utf-8")
 
 
-def chips(x, y, labels, maxw, **kw):
-    out, cx, cy = [], x, y
-    for lab in labels:
-        c, w = chip(cx, cy, lab, **kw)
-        if cx + w > x + maxw:
-            cx, cy = x, cy + 40
-            c, w = chip(cx, cy, lab, **kw)
-        out.append(c)
-        cx += w + 10
-    return "".join(out)
+def head(title, cmd):
+    icon = "".join(sq(30 + i % 3 * 11, 24 + i // 3 * 11, 8, l) for i, l in enumerate([2, 3, 4, 2, 1, 4]))
+    return icon + t(74, 41, title, 22, weight=700) + t(84 + len(title) * 13.3, 41, cmd, 15, MUTED)
 
 
-# Mockup de portátil com o imporluxus.com (no lugar da foto) -------------------
-# home.jpg é 960x600 (de 1440x900); a barra de aviso do topo (64px no original)
-# fica escondida deslocando a imagem para cima.
-def laptop_card():
-    b64 = base64.b64encode((SHOTS / "home.jpg").read_bytes()).decode()
-    out = ('<defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1">'
-           '<stop offset="0" stop-color="#1d1d22"/><stop offset="1" stop-color="#121214"/>'
-           '</linearGradient></defs>')
-    out += f'<rect x="20" y="20" width="280" height="280" rx="20" fill="url(#lg)" stroke="{LINE}"/>'
-    sx, sy, sw, sh = 41, 74, 238, 133
-    img_h = sw * 600 / 960
-    hide = img_h * 64 / 900
-    out += f'<rect x="34" y="66" width="252" height="148" rx="10" fill="#2c2c31" stroke="#3d3d44"/>'
-    out += f'<circle cx="160" cy="70.5" r="1.6" fill="#4a4a52"/>'
-    out += (f'<clipPath id="scr"><rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="3"/></clipPath>'
-            f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="3" fill="#fff"/>'
-            f'<image x="{sx}" y="{sy - hide:.1f}" width="{sw}" height="{img_h:.1f}" '
-            f'clip-path="url(#scr)" href="data:image/jpeg;base64,{b64}"/>')
-    out += ('<path d="M24 214 H296 V219 Q296 226 288 226 H32 Q24 226 24 219 Z" fill="#3d3d44"/>'
-            '<rect x="134" y="214" width="52" height="4" rx="2" fill="#26262a"/>')
-    out += text(160, 262, "imporluxus.com", "t", 15, 600, 'text-anchor="middle"')
-    out += text(160, 282, "built from scratch", "d", 12, 400, 'text-anchor="middle"')
-    return out
+def word(text, x0, y0, step):
+    """Nome em quadrados; 9 linhas (2 para o acento + 7 da letra)."""
+    on, col = set(), 0
+    for ch in text:
+        base = "A" if ch == "Á" else ch
+        for r, row in enumerate(FONT[base].split()):
+            on |= {(col + c, r + 2) for c, v in enumerate(row) if v == "1"}
+        if ch == "Á":
+            on |= {(col + 3, 0), (col + 2, 1)}
+        col += 6
+    return "".join(sq(x0 + c * step, y0 + r * step, step - 3, 4 if (c, r) in on else 0)
+                   for c in range(35) for r in range(9))
 
 
-# 1) Hero: mockup do imporluxus.com + sobre mim --------------------------------
+def portrait(x0=36, y0=45, size=300):
+    """Retrato a partir de assets/retrato.txt (um dígito 0-4 por quadrado)."""
+    rows = (OUT / "retrato.txt").read_text().split()
+    step = size / len(rows)
+    return "".join(sq(x0 + c * step, y0 + r * step, round(step - 1.3, 1), int(v))
+                   for r, row in enumerate(rows) for c, v in enumerate(row))
+
+
 def hero():
-    body = laptop_card()
-    body += card(320, 20, 660, 280)
-    x = 352
-    body += text(x, 58, "tomvgaspar / README.md", "mono", 13)
-    body += text(x, 104, "Olá! I'm Tomás 👋", "t", 34, 700)
-    lines = [
-        "WordPress &amp; WooCommerce developer from Portugal.",
-        "I build custom e-commerce for real production stores,",
-        "B2B and B2C: themes, plugins and internal tools that run",
-        "a business every day. No demos, no page builders.",
-    ]
-    for i, l in enumerate(lines):
-        body += f'<text x="{x}" y="{146 + i * 26}" class="m" font-size="17">{l}</text>'
-    body += chips(x, 250, ["📍 Portugal", "🌐 tomasvg.com", "🔁 Always improving"], 600)
-    return svg(1000, 320, body)
+    b = portrait() + t(385, 45, "~/tomvgaspar $ whoami", 16, MUTED)
+    b += word("TOMÁS", 385, 58, 11) + word("GASPAR", 385, 164, 11)
+    b += t(385, 298, "Programador WordPress & WooCommerce", 23, weight=700)
+    b += t(385, 330, "Portugal · tomasvg.com", 16, MUTED)
+    save("hero", 390, b, "Tomás Gaspar, programador WordPress e WooCommerce, Portugal")
 
 
-# 2) Projeto em destaque + PageSpeed ------------------------------------------
-def gauge(cx, cy, score, label):
-    r = 34
-    c = 2 * math.pi * r
-    color = GREEN if score >= 90 else "#ffa400" if score >= 50 else "#ff4e42"
-    return (f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{GREEN_BG}" stroke="#1f3a29" stroke-width="7"/>'
-            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{color}" stroke-width="7" '
-            f'stroke-linecap="round" stroke-dasharray="{c * score / 100:.1f} {c:.1f}" '
-            f'transform="rotate(-90 {cx} {cy})"/>'
-            f'<text x="{cx}" y="{cy + 8}" text-anchor="middle" font-family="{FONT}" font-size="22" '
-            f'font-weight="700" fill="{color}">{score}</text>'
-            f'<text x="{cx}" y="{cy + 60}" text-anchor="middle" class="m" font-size="13">{label}</text>')
+def about(total):
+    log = [("Construo e-commerce à medida, B2B e B2C", "agora"),
+           ("Tema WordPress feito de raiz para imporluxus.com", "loja"),
+           ("Painel interno: encomendas, armazém, relatórios", "operações"),
+           ("App móvel com Ionic + Capacitor", "mobile"),
+           ("Deploy automático: push para main e fica online", "infra")]
+    if total:
+        log.append((f"{total} contribuições no último ano", "12 meses"))
+    b = head("Sobre", "git log --graph")
+    b += f'<path d="M45 90V{90 + (len(log) - 1) * 40}" stroke="{LV[3]}" stroke-width="3"/>'
+    for i, (msg, tag) in enumerate(log):
+        y = 90 + i * 40
+        b += sq(38, y - 7, 14, 4 if i == 0 else 3)
+        b += t(68, y + 6, hashlib.sha1(msg.encode()).hexdigest()[:7], 17, LV[3])
+        x = 150
+        if i == 0:
+            b += t(x, y + 6, "(HEAD -> main)", 17, LV[4], 700)
+            x = 305
+        b += t(x, y + 6, msg, 17) + t(966, y + 6, tag, 15, MUTED, anchor="end")
+    save("about", 90 + len(log) * 40, b, ". ".join(m for m, _ in log))
 
 
-def project():
-    body = card(20, 20, 560, 300)
-    x = 52
-    body += text(x, 58, "FEATURED PROJECT", "d", 12, 600, 'letter-spacing="1.5"')
-    body += text(x, 104, "imporluxus.com", "t", 36, 700)
-    for i, l in enumerate([
-        "A full B2B + B2C online store running on a",
-        "WordPress theme I built from scratch, plus the",
-        "staff panel and app that keep it running.",
-    ]):
-        body += f'<text x="{x}" y="{142 + i * 25}" class="m" font-size="16">{l}</text>'
-    body += chips(x, 232, ["Custom theme", "WooCommerce", "B2B pricing", "Own staff panel",
-                           "Auto deploy"], 500)
-
-    body += card(600, 20, 380, 300)
-    body += text(632, 58, "PAGESPEED · DESKTOP", "d", 12, 600, 'letter-spacing="1.5"')
-    for i, (s, l) in enumerate([(97, "Performance"), (94, "Accessibility"),
-                                (96, "Best Practices"), (100, "SEO")]):
-        body += gauge(660 + i * 87, 130, s, l)
-    body += f'<line x1="632" y1="226" x2="948" y2="226" stroke="{LINE}"/>'
-    for i, (k, v) in enumerate([("LCP", "0.8 s"), ("FCP", "0.5 s"), ("CLS", "0.07")]):
-        cx = 668 + i * 108
-        body += text(cx, 262, v, "t", 22, 700, 'text-anchor="middle"')
-        body += text(cx, 286, k, "d", 12, 600, 'text-anchor="middle" letter-spacing="1"')
-    return svg(1000, 340, body)
+def box(x, y, w, h):
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="none" stroke="{LINE}"/>'
 
 
-# 3) Funcionalidades (grelha 2x2) ---------------------------------------------
-def features():
-    groups = [
-        ("💶", "B2B pricing & catalog", [
-            "Tiered prices per customer group",
-            "B2B sign-up, price tables, quick order",
-            "Fuzzy live search, kits and pairs",
-            "Back-in-stock alerts, new releases"]),
-        ("🛒", "Checkout & shipping", [
-            "Multi-step checkout with order split",
-            "Portuguese postcode autofill",
-            "MB WAY with countdown",
-            "Delivery zones, rates and estimates"]),
-        ("📦", "After the sale", [
-            "Tracking timeline with 17TRACK",
-            "Email center with reminders",
-            "Invoices, incidents and reorder",
-            "Email code login, lists, coupons"]),
-        ("⚡", "Performance", [
-            "Single minified CSS bundle",
-            "Self-hosted fonts and scripts",
-            "Responsive images with srcset",
-            "Layout reserved before JS"]),
-    ]
-    body = ""
-    for i, (ico, title, items) in enumerate(groups):
-        x = 20 + (i % 2) * 490
-        y = 20 + (i // 2) * 220
-        body += card(x, y, 470, 200)
-        body += text(x + 30, y + 46, f"{ico}  {title}", "t", 20, 700)
-        for j, it in enumerate(items):
-            yy = y + 84 + j * 30
-            body += f'<circle cx="{x + 36}" cy="{yy - 5}" r="3.5" fill="{GREEN}"/>'
-            body += text(x + 52, yy, it, "m", 15.5)
-    return svg(1000, 460, body)
+def lines(x, y, rows, size=17, gap=26, fill=TXT):
+    return "".join(t(x, y + i * gap, r, size, fill) for i, r in enumerate(rows))
 
 
-# 4) Também a construir + stack ----------------------------------------------
+def bullets(x, y, items, size=15, gap=25):
+    return "".join(sq(x, y + i * gap - 9, 9, 4) + t(x + 20, y + i * gap, item, size)
+                   for i, item in enumerate(items))
+
+
+def projects():
+    b = head("Projetos", "ls ~/projetos") + box(30, 66, 440, 510)
+    b += t(52, 112, "imporluxus.com", 30, LV[4], 700)
+    b += lines(52, 150, ["Loja online B2B e B2C, com tema feito", "de raiz e as ferramentas que a fazem",
+                         "funcionar todos os dias."], 16)
+    b += bullets(52, 254, ["Preços por grupo de cliente", "Registo B2B e encomenda rápida",
+                           "Pesquisa tolerante a erros", "Checkout por passos", "Zonas, portes e prazos",
+                           "Seguimento de envios", "Painel de encomendas e armazém", "Emails automáticos",
+                           "App móvel"], 15, 29)
+    b += t(52, 554, "WordPress · WooCommerce · PHP · Ionic", 13, MUTED)
+    for y, title, intro, items, tech in [
+            (66, "Trabalho no terreno", "Organiza zonas num mapa e quem as trata.",
+             ["Estados: livre, atribuída, a expirar, atrasada", "Moradas com notas e histórico",
+              "Atribuições a pessoas ou grupos, com datas", "Alertas de prazo e filtros",
+              "Relatórios por período, com exportação em PDF"], "React · Firebase · Leaflet · PWA"),
+            (326, "Material partilhado", "Controla equipamento e quem o tem.",
+             ["Ficha por item, com foto e documentos", "Entrega e devolução por código QR",
+              "Avarias bloqueiam o item até ser arranjado", "Convites e permissões por membro",
+              "Calendário de designações"], "Node.js · Express · MySQL")]:
+        b += box(486, y, 484, 250) + t(508, y + 38, title, 21, LV[4], 700) + t(508, y + 68, intro, 15)
+        b += bullets(508, y + 102, items, 14, 25) + t(508, y + 232, tech, 13, MUTED)
+    save("projects", 598, b, "Projetos: imporluxus.com, uma app de trabalho no terreno e outra de material partilhado")
+
+
+def activity(weeks, total):
+    sample = weeks is None
+    if sample:
+        weeks = [[0] * 7 for _ in range(53)]
+    b = head("Atividade", "a aguardar a primeira atualização" if sample else f"{total} contribuições em 12 meses")
+    for c, week in enumerate(weeks[-53:]):
+        b += "".join(sq(32 + c * 17.7, 68 + r * 17.7, 14, l) for r, l in enumerate(week))
+    b += t(836, 217, "Menos", 13, MUTED, anchor="end") + "".join(sq(844 + i * 17, 206, 13, i) for i in range(5))
+    b += t(934, 217, "Mais", 13, MUTED)
+    save("activity", 236, b, "Grafo de contribuições")
+
+
 def stack():
-    body = card(20, 20, 470, 220)
-    body += text(52, 58, "ALSO BUILDING", "d", 12, 600, 'letter-spacing="1.5"')
-    for j, (ico, t, s) in enumerate([
-        ("🧭", "Staff operations panel", "orders, WMS, reports"),
-        ("📱", "Companion mobile app", "Ionic + Capacitor"),
-        ("🚀", "Automated deploys", "push to main, it goes live"),
-    ]):
-        y = 100 + j * 46
-        body += text(52, y, ico, "t", 20)
-        body += text(86, y, t, "t", 16, 600)
-        body += text(86, y + 19, s, "d", 13)
-    body += card(510, 20, 470, 220)
-    body += text(542, 58, "TECH STACK", "d", 12, 600, 'letter-spacing="1.5"')
-    body += chips(542, 82, ["WordPress", "WooCommerce", "PHP", "JavaScript", "HTML", "CSS",
-                            "Ionic", "Angular", "MySQL", "GitHub Actions"], 410)
-    return svg(1000, 260, body)
+    cols = [("Web", ["PHP", "JavaScript", "Node.js", "React", "HTML & CSS"]),
+            ("E-commerce", ["WordPress", "WooCommerce", "REST APIs", "MySQL & Firebase"]),
+            ("Apps e deploy", ["Ionic", "Angular", "SwiftUI", "GitHub Actions"])]
+    b = head("Tecnologias", "ls ~/stack")
+    for i, (title, items) in enumerate(cols):
+        x = 32 + i * 325
+        b += t(x, 86, title, 16, MUTED, 700)
+        for j, item in enumerate(items):
+            b += sq(x, 106 + j * 34, 14, 4 - i) + t(x + 26, 119 + j * 34, item, 18)
+    save("stack", 284, b, "Tecnologias: " + ", ".join(x for _, l in cols for x in l))
 
 
-for name, fn in [("hero", hero), ("project", project), ("features", features), ("stack", stack)]:
-    (OUT / f"{name}.svg").write_text(fn(), encoding="utf-8")
-    print(name, (OUT / f"{name}.svg").stat().st_size)
+def fetch():
+    token = os.environ.get("GITHUB_TOKEN")
+    if not token:
+        return None, None
+    q = ('{user(login:"%s"){contributionsCollection{contributionCalendar{'
+         'totalContributions weeks{contributionDays{contributionLevel weekday}}}}}}' % USER)
+    req = urllib.request.Request("https://api.github.com/graphql", json.dumps({"query": q}).encode(),
+                                 {"Authorization": f"bearer {token}"})
+    user = json.load(urllib.request.urlopen(req, timeout=30))["data"]["user"]
+    cal = user["contributionsCollection"]["contributionCalendar"]
+    names = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
+    weeks = [[names.index(d["contributionLevel"]) for d in w["contributionDays"]] for w in cal["weeks"]]
+    return weeks, cal["totalContributions"]
+
+
+if __name__ == "__main__":
+    weeks, total = fetch()
+    hero()
+    about(total)
+    projects()
+    activity(weeks, total)
+    stack()
